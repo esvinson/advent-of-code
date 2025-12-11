@@ -56,22 +56,154 @@ defmodule Aoc202509 do
     end)
   end
 
-  defp fill(map, [], _todo), do: map
+  defp determine_up_down(edge_map, {x, y}) do
+    if not is_nil(Map.get(edge_map, {x, y - 1})) do
+      :down
+    else
+      if not is_nil(Map.get(edge_map, {x, y + 1})) do
+        :up
+      else
+        nil
+      end
+    end
+  end
 
-  defp fill(map, [{x, y} = point | rest], todo) do
-    # IO.inspect(point)
-    new_map = MapSet.put(map, point)
-    new_todo = MapSet.delete(todo, point)
+  defp intersect_red(_point, _edge_map, nil, count, nil), do: count + 1
 
-    nearby =
-      for i <- -1..1,
-          j <- -1..1,
-          {i, j} != {0, 0} && not MapSet.member?(new_map, {x + i, y + j}) &&
-            not MapSet.member?(new_todo, {x + i, y + j}),
-          do: {x + i, y + j}
+  defp intersect_red(_point, _edge_map, prev, count, nil) when not is_nil(prev), do: count
 
-    new_todo = Enum.reduce(nearby, new_todo, fn x, acc -> MapSet.put(acc, x) end)
-    fill(new_map, nearby ++ rest, new_todo)
+  defp intersect_red(point, edge_map, _prev, count, red_direction) do
+    if determine_up_down(edge_map, point) == red_direction do
+      count - 1
+    else
+      count
+    end
+  end
+
+  defp count_edges({0, _}, _edge_map, intersect, _prev, _red_direction), do: intersect
+
+  defp count_edges({x, y} = point, edge_map, intersect, prev, red_direction) do
+    # {Map.get(edge_map, point), prev, red_direction, determine_up_down(edge_map, point), intersect}
+    # |> case do
+    #   {nil, nil, nil, nil, _} -> :noop
+    #   {x, x, nil, nil, _} -> :noop
+    #   {:green, :red, _, nil, _} -> :noop
+    #   blah -> IO.inspect(blah, label: "#{x}, #{y} - ")
+    # end
+
+    case Map.get(edge_map, point) do
+      :red ->
+        count_edges(
+          {x - 1, y},
+          edge_map,
+          intersect_red(point, edge_map, prev, intersect, red_direction),
+          :red,
+          if is_nil(red_direction) do
+            determine_up_down(edge_map, point)
+          else
+            nil
+          end
+        )
+
+      :green ->
+        count_edges(
+          {x - 1, y},
+          edge_map,
+          if(prev in [:red, :green], do: intersect, else: intersect + 1),
+          :green,
+          red_direction
+        )
+
+      _ ->
+        count_edges({x - 1, y}, edge_map, intersect, nil, nil)
+    end
+  end
+
+  defp view_map(edge_map) do
+    max_x =
+      edge_map
+      |> Map.keys()
+      |> Enum.map(fn {x, _} -> x end)
+      |> Enum.sort(:desc)
+      |> List.first()
+
+    max_y =
+      edge_map
+      |> Map.keys()
+      |> Enum.map(fn {_, y} -> y end)
+      |> Enum.sort(:desc)
+      |> List.first()
+
+    max_x = max_x + 2
+    max_y = max_y + 1
+    all_points = for x <- 0..max_x, y <- 0..max_y, do: {x, y}
+
+    display_map =
+      Enum.reduce(all_points, %{}, fn point, acc ->
+        if is_nil(Map.get(edge_map, point)) do
+          result =
+            count_edges(
+              point,
+              edge_map,
+              0,
+              nil,
+              nil
+            )
+
+          if Integer.mod(result, 2) == 1 do
+            Map.put(acc, point, "X")
+          else
+            Map.put(acc, point, ".")
+          end
+        else
+          Map.put(acc, point, "X")
+        end
+      end)
+
+    Enum.map(0..max_y, fn y ->
+      Enum.map(0..max_x, fn x ->
+        Map.get(display_map, {x, y})
+      end)
+      |> Enum.join("")
+    end)
+    |> Enum.join("\n")
+    |> IO.puts()
+  end
+
+  defp check_edges(edge_map, [{x1, y1}, {x1, y2}, {x2, y1}, {x2, y2}]) do
+    x_top =
+      Enum.map(x1..x2, fn x -> {x, y1} end)
+      |> Enum.filter(fn point -> is_nil(Map.get(edge_map, point)) end)
+
+    x_bottom =
+      Enum.map(x1..x2, fn x -> {x, y2} end)
+      |> Enum.filter(fn point -> is_nil(Map.get(edge_map, point)) end)
+
+    y_left =
+      Enum.map(y1..y2, fn y -> {x1, y} end)
+      |> Enum.filter(fn point -> is_nil(Map.get(edge_map, point)) end)
+
+    y_right =
+      Enum.map(y1..y2, fn y -> {x2, y} end)
+      |> Enum.filter(fn point -> is_nil(Map.get(edge_map, point)) end)
+
+    (x_top ++ x_bottom ++ y_left ++ y_right)
+    |> Enum.reduce_while(true, fn point, _acc ->
+      edges =
+        count_edges(
+          point,
+          edge_map,
+          0,
+          nil,
+          nil
+        )
+
+      if Integer.mod(edges, 2) == 1 do
+        {:cont, true}
+      else
+        {:halt, false}
+      end
+    end)
   end
 
   defp part2(points) do
@@ -81,34 +213,47 @@ defmodule Aoc202509 do
 
     links_x = Enum.sort(points) |> build_links()
     links_y = Enum.sort_by(points, fn {_x, y} -> y end) |> build_links()
-    IO.puts("Building Edge Map")
-    [{a, b} | _rest] = links_x
+    # Build edge map
+    edge_map = build_edges(links_x, links_y)
 
-    {c, d} =
-      Enum.reduce(links_y, nil, fn {c, d}, acc ->
-        if d == a or c == a or d == b or c == b, do: {c, d}, else: acc
-      end)
+    # view_map(edge_map)
+    # Count interesections to left
 
-    [{x1, y1}, _, {x3, y3}] = Enum.uniq([a, b, c, d]) |> Enum.sort()
-    xoffset = if x3 - x1 > 0, do: 1, else: -1
-    yoffset = if y3 - y1 > 0, do: 1, else: -1
-    middle = {x1 + xoffset, y1 + yoffset}
+    areas
+    # optimization to exclude higher numbers
+    |> Enum.filter(fn {size, _, _} -> size <= 4_629_483_216 end)
+    |> Enum.reduce_while([], fn {size, {x1, y1}, {x2, y2}}, acc ->
+      test_points =
+        [{x1, y1}, {x1, y2}, {x2, y1}, {x2, y2}]
 
-    edge_map =
-      build_edges(links_x, links_y)
-      |> Map.keys()
-      |> MapSet.new()
+      result =
+        Enum.map(test_points, fn point ->
+          # IO.puts("-----")
+          if is_nil(Map.get(edge_map, point)) do
+            count_edges(
+              point,
+              edge_map,
+              0,
+              nil,
+              nil
+            )
+          else
+            1
+          end
+        end)
 
-    IO.puts("Filling Map")
-    filled_points = fill(edge_map, [middle], MapSet.new([middle]))
+      # |> IO.inspect(label: "#{size} ===> ")
 
-    IO.puts("Checking Subsets")
+      if Enum.all?(result, fn x -> Integer.mod(x, 2) == 1 end) do
+        IO.puts("Candidate Found #{size}, checking edges")
 
-    Enum.reduce_while(areas, [], fn {size, {x1, y1}, {x2, y2}}, acc ->
-      points = for x <- Range.new(x1, x2), y <- Range.new(y1, y2), do: {x, y}
-
-      if MapSet.subset?(MapSet.new(points), filled_points) do
-        {:halt, size}
+        if check_edges(edge_map, test_points) do
+          IO.puts("FOUND IT")
+          {:halt, size}
+        else
+          IO.puts("NOT QUITE")
+          {:cont, acc}
+        end
       else
         {:cont, acc}
       end
@@ -129,6 +274,40 @@ defmodule Aoc202509 do
       """
       |> parse()
 
+    test_input2 =
+      """
+      2,1
+      4,1
+      4,4
+      7,4
+      7,1
+      9,1
+      9,9
+      7,9
+      7,6
+      4,6
+      4,9
+      2,9
+      """
+      |> parse()
+
+    test_input3 =
+      """
+      2,1
+      10,1
+      10,3
+      7,3
+      7,6
+      10,6
+      10,8
+      2,8
+      2,6
+      5,6
+      5,3
+      2,3
+      """
+      |> parse()
+
     input =
       Advent.daily_input("2025", "09")
       |> parse()
@@ -136,6 +315,47 @@ defmodule Aoc202509 do
     IO.puts("Test Answer Part 1 (50): #{inspect(part1(test_input), charlists: :as_lists)}")
     IO.puts("Part 1: #{inspect(part1(input), charlists: :as_lists)}")
     IO.puts("Test Answer Part 2 (24): #{inspect(part2(test_input), charlists: :as_lists)}")
+
+    IO.puts(
+      "Test Answer Part 2 (custom) (27): #{inspect(part2(test_input2), charlists: :as_lists)}"
+    )
+
+    IO.puts(
+      "Test Answer Part 3 (custom) (27): #{inspect(part2(test_input3), charlists: :as_lists)}"
+    )
+
+    # Not 4748769124 (high)
+    # Not 2897445120 (too high)
+    # Not 2862020028
+    # Not 1704850740
+    # Not 1696056570
     IO.puts("Part 2: #{inspect(part2(input), charlists: :as_lists)}")
   end
 end
+
+# """
+# ............
+# ..#X#..#X#..
+# ..XOX..XOX..
+# ..XOX..XOX..
+# ..XO#XX#OX..
+# ..XOOOOOOX..
+# ..XO#XX#OX..
+# ..XOX..XOX..
+# ..XOX..XOX..
+# ..#X#..#X#..
+# ............
+# """
+
+# """
+# ............
+# ..#XXXXXXX#..
+# ..XOOOOOOOX..
+# ..#XX#O#XX#..
+# .....XOX....
+# .....XOX....
+# ..#XX#O#XX#.
+# ..XOOOOOOOX.
+# ..#XXXXXXX#.
+# ............
+# """
