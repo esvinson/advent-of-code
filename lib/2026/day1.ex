@@ -7,22 +7,17 @@ defmodule Aoc202601 do
 
   defp top3(input, direction) do
     Enum.frequencies(input)
-    |> Enum.sort_by(fn {_x, y} -> y end, direction)
+    |> Enum.sort_by(fn {_val, count} -> count end, direction)
     |> Enum.take(3)
+    |> Enum.map(fn {val, _count} -> val end)
   end
 
   defp part1(input) do
-    top3(input, :desc)
-    |> Enum.reduce(1, fn {x, _count}, acc ->
-      acc * x
-    end)
+    top3(input, :desc) |> Enum.product()
   end
 
   defp part2(input) do
-    top3(input, :asc)
-    |> Enum.reduce(1, fn {x, _count}, acc ->
-      acc * x
-    end)
+    top3(input, :asc) |> Enum.product()
   end
 
   def run() do
