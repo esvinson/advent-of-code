@@ -119,6 +119,24 @@ defmodule Aoc202509 do
     end
   end
 
+  defp count_vertical_intersections({x, y}, verticals) do
+    verticals
+    |> Enum.reduce([], fn {vertx, ranges}, vertacc ->
+      if vertx < x do
+        Enum.reduce(ranges, vertacc, fn range, rangeacc ->
+          if y in range do
+            [{vertx, y}] ++ rangeacc
+          else
+            rangeacc
+          end
+        end)
+      else
+        vertacc
+      end
+    end)
+    |> Enum.count()
+  end
+
   defp view_map(edge_map) do
     max_x =
       edge_map
@@ -170,40 +188,30 @@ defmodule Aoc202509 do
     |> IO.puts()
   end
 
-  defp check_edges(edge_map, [{x1, y1}, {x1, y2}, {x2, y1}, {x2, y2}]) do
-    x_top =
-      Enum.map(x1..x2, fn x -> {x, y1} end)
-      |> Enum.filter(fn point -> is_nil(Map.get(edge_map, point)) end)
-
-    x_bottom =
-      Enum.map(x1..x2, fn x -> {x, y2} end)
-      |> Enum.filter(fn point -> is_nil(Map.get(edge_map, point)) end)
-
-    y_left =
-      Enum.map(y1..y2, fn y -> {x1, y} end)
-      |> Enum.filter(fn point -> is_nil(Map.get(edge_map, point)) end)
-
-    y_right =
-      Enum.map(y1..y2, fn y -> {x2, y} end)
-      |> Enum.filter(fn point -> is_nil(Map.get(edge_map, point)) end)
-
-    (x_top ++ x_bottom ++ y_left ++ y_right)
-    |> Enum.reduce_while(true, fn point, _acc ->
-      edges =
-        count_edges(
-          point,
-          edge_map,
-          0,
-          nil,
-          nil
-        )
-
-      if Integer.mod(edges, 2) == 1 do
-        {:cont, true}
-      else
-        {:halt, false}
-      end
+  defp build_verticals(links) do
+    Enum.reduce(links, %{}, fn {{x1, y1}, {x1, y2}}, acc ->
+      Map.update(acc, x1, [Range.new(y1, y2)], fn current -> [Range.new(y1, y2)] ++ current end)
     end)
+  end
+
+  defp build_horizontals(links) do
+    Enum.reduce(links, %{}, fn {{x1, y1}, {x2, y1}}, acc ->
+      Map.update(acc, y1, [Range.new(x1, x2)], fn current -> [Range.new(x1, x2)] ++ current end)
+    end)
+  end
+
+  defp validate_zero_followed_by_ones([0]), do: true
+
+  defp validate_zero_followed_by_ones([0 | rest]) do
+    Enum.all?(rest, fn x -> x == 1 end)
+  end
+
+  defp validate_zero_followed_by_ones(_), do: false
+
+  defp validate(result) do
+    result
+    |> Enum.sort()
+    |> validate_zero_followed_by_ones()
   end
 
   defp part2(points) do
@@ -216,47 +224,67 @@ defmodule Aoc202509 do
     # Build edge map
     edge_map = build_edges(links_x, links_y)
 
-    # view_map(edge_map)
+    if Enum.count(links_x) < 20, do: view_map(edge_map)
     # Count interesections to left
 
+    verticals = build_verticals(links_x)
+    _horizontals = build_horizontals(links_y)
+
     areas
-    # optimization to exclude higher numbers
-    |> Enum.filter(fn {size, _, _} -> size <= 4_629_483_216 end)
-    |> Enum.reduce_while([], fn {size, {x1, y1}, {x2, y2}}, acc ->
+    |> Enum.reduce([], fn {size, {x1, y1}, {x2, y2}} = area, acc ->
+      IO.inspect(area, label: "===>")
+
       test_points =
         [{x1, y1}, {x1, y2}, {x2, y1}, {x2, y2}]
+        |> Enum.sort()
+        |> Enum.dedup()
 
       result =
-        Enum.map(test_points, fn point ->
-          # IO.puts("-----")
-          if is_nil(Map.get(edge_map, point)) do
-            count_edges(
-              point,
-              edge_map,
-              0,
-              nil,
-              nil
-            )
-          else
-            1
-          end
+        Enum.map(test_points, fn {x, y} ->
+          check_points =
+            verticals
+            |> Enum.reduce([], fn {vertx, ranges}, vertacc ->
+              if vertx < x do
+                Enum.reduce(ranges, vertacc, fn range, rangeacc ->
+                  if y in range do
+                    [{vertx - 1, y}] ++ rangeacc
+                  else
+                    rangeacc
+                  end
+                end)
+              else
+                vertacc
+              end
+            end)
+
+          check_points =
+            [{x1, y1}, {x1 - 1, y1}, {x1, y2}, {x1 - 1, y2}, {x2, y1}, {x2, y2}] ++ check_points
+
+          check_points = check_points |> Enum.sort() |> Enum.dedup()
+
+          validate_points =
+            Enum.reduce(check_points, [], fn check_point, check_acc ->
+              result =
+                if is_nil(Map.get(edge_map, check_point)) do
+                  [
+                    count_vertical_intersections(check_point, verticals)
+                  ] ++ check_acc
+                else
+                  [1] ++ check_acc
+                end
+
+              result
+            end)
+            |> Enum.map(&Integer.mod(&1, 2))
+
+          validate(validate_points)
         end)
 
-      # |> IO.inspect(label: "#{size} ===> ")
-
-      if Enum.all?(result, fn x -> Integer.mod(x, 2) == 1 end) do
-        IO.puts("Candidate Found #{size}, checking edges")
-
-        if check_edges(edge_map, test_points) do
-          IO.puts("FOUND IT")
-          {:halt, size}
-        else
-          IO.puts("NOT QUITE")
-          {:cont, acc}
-        end
-      else
-        {:cont, acc}
-      end
+      [{size, result}] ++ acc
+    end)
+    |> Enum.reverse()
+    |> Enum.reduce_while(nil, fn {size, results}, _acc ->
+      if Enum.all?(results), do: {:halt, size}, else: {:cont, nil}
     end)
   end
 
@@ -274,64 +302,67 @@ defmodule Aoc202509 do
       """
       |> parse()
 
-    test_input2 =
-      """
-      2,1
-      4,1
-      4,4
-      7,4
-      7,1
-      9,1
-      9,9
-      7,9
-      7,6
-      4,6
-      4,9
-      2,9
-      """
-      |> parse()
+    # test_input2 =
+    #   """
+    #   2,1
+    #   4,1
+    #   4,4
+    #   7,4
+    #   7,1
+    #   9,1
+    #   9,9
+    #   7,9
+    #   7,6
+    #   4,6
+    #   4,9
+    #   2,9
+    #   """
+    #   |> parse()
 
-    test_input3 =
-      """
-      2,1
-      10,1
-      10,3
-      7,3
-      7,6
-      10,6
-      10,8
-      2,8
-      2,6
-      5,6
-      5,3
-      2,3
-      """
-      |> parse()
+    # test_input3 =
+    #   """
+    #   2,1
+    #   10,1
+    #   10,3
+    #   7,3
+    #   7,6
+    #   10,6
+    #   10,8
+    #   2,8
+    #   2,6
+    #   5,6
+    #   5,3
+    #   2,3
+    #   """
+    #   |> parse()
 
-    input =
-      Advent.daily_input("2025", "09")
-      |> parse()
+    # input =
+    #   Advent.daily_input("2025", "09")
+    #   |> parse()
 
     IO.puts("Test Answer Part 1 (50): #{inspect(part1(test_input), charlists: :as_lists)}")
-    IO.puts("Part 1: #{inspect(part1(input), charlists: :as_lists)}")
+    # IO.puts("Part 1: #{inspect(part1(input), charlists: :as_lists)}")
     IO.puts("Test Answer Part 2 (24): #{inspect(part2(test_input), charlists: :as_lists)}")
 
-    IO.puts(
-      "Test Answer Part 2 (custom) (27): #{inspect(part2(test_input2), charlists: :as_lists)}"
-    )
+    # IO.puts(
+    #   "Test Answer Part 2 (custom) (27): #{inspect(part2(test_input2), charlists: :as_lists)}"
+    # )
 
-    IO.puts(
-      "Test Answer Part 3 (custom) (27): #{inspect(part2(test_input3), charlists: :as_lists)}"
-    )
+    # IO.puts(
+    #   "Test Answer Part 3 (custom) (27): #{inspect(part2(test_input3), charlists: :as_lists)}"
+    # )
 
     # Not 4748769124 (high)
     # Not 2897445120 (too high)
     # Not 2862020028
     # Not 1704850740
     # Not 1696056570
-    IO.puts("Part 2: #{inspect(part2(input), charlists: :as_lists)}")
+    # IO.puts("Part 2: #{inspect(part2(input), charlists: :as_lists)}")
   end
 end
+
+# Only check vertical lines
+# Only check against lines for intersection with current y height, exclude x > starting point
 
 # """
 # ............
