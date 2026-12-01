@@ -162,9 +162,8 @@ defmodule Aoc201918 do
 
   def directions(neighbors, distance, doors) do
     Enum.map(neighbors, fn neighbor ->
-      neighbor
-      |> Tuple.append(distance)
-      |> Tuple.append(doors)
+      tmp = Tuple.insert_at(neighbor, tuple_size(neighbor), distance)
+      Tuple.insert_at(tmp, tuple_size(tmp), doors)
     end)
   end
 

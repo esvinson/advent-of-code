@@ -88,9 +88,8 @@ defmodule Aoc202307 do
         |> Enum.sort()
         |> Enum.reverse()
         |> Enum.reduce({}, fn {freq, card}, acc ->
-          acc
-          |> Tuple.append(freq)
-          |> Tuple.append(card)
+          tmp = Tuple.insert_at(acc, tuple_size(acc), freq)
+          Tuple.insert_at(tmp, tuple_size(tmp), card)
         end)
         |> case do
           {5, _} -> :five_of_a_kind
@@ -139,10 +138,9 @@ defmodule Aoc202307 do
           if card == 1 do
             {jokers + freq, cards}
           else
-            {jokers,
-             cards
-             |> Tuple.append(freq)
-             |> Tuple.append(card)}
+            tmp = Tuple.insert_at(cards, tuple_size(cards), freq)
+
+            {jokers, Tuple.insert_at(tmp, tuple_size(tmp), card)}
           end
         end)
         |> use_jokers()

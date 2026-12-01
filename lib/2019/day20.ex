@@ -195,15 +195,15 @@ defmodule Aoc201920 do
                 |> case do
                   {:portal, :outer, pt} ->
                     pt
-                    |> Tuple.append(level - 1)
+                    |> Tuple.insert_at(tuple_size(pt), level - 1)
 
                   {:portal, :inner, pt} ->
                     pt
-                    |> Tuple.append(level + 1)
+                    |> Tuple.insert_at(tuple_size(pt), level + 1)
 
                   _ ->
                     point
-                    |> Tuple.append(level)
+                    |> Tuple.insert_at(tuple_size(point), level)
                 end
 
               MapSet.member?(visited, key)
@@ -219,9 +219,11 @@ defmodule Aoc201920 do
                     {:portal, inner_outer, portal_to} ->
                       cond do
                         not recurse ->
+                          tmp = Tuple.insert_at(portal_to, tuple_size(portal_to), level)
+
                           Advent.enqueue(
                             queue,
-                            Tuple.append(Tuple.append(portal_to, level), steps + 1)
+                            Tuple.insert_at(tmp, tuple_size(tmp), steps + 1)
                           )
 
                         true ->
@@ -230,23 +232,29 @@ defmodule Aoc201920 do
                               :noop
 
                             inner_outer == :outer ->
+                              tmp = Tuple.insert_at(portal_to, tuple_size(portal_to), level - 1)
+
                               Advent.enqueue(
                                 queue,
-                                Tuple.append(Tuple.append(portal_to, level - 1), steps + 1)
+                                Tuple.insert_at(tmp, tuple_size(tmp), steps + 1)
                               )
 
                             inner_outer == :inner ->
+                              tmp = Tuple.insert_at(portal_to, tuple_size(portal_to), level + 1)
+
                               Advent.enqueue(
                                 queue,
-                                Tuple.append(Tuple.append(portal_to, level + 1), steps + 1)
+                                Tuple.insert_at(tmp, tuple_size(tmp), steps + 1)
                               )
                           end
                       end
 
                     _ ->
+                      tmp = Tuple.insert_at(neighbor, tuple_size(neighbor), level)
+
                       Advent.enqueue(
                         queue,
-                        Tuple.append(Tuple.append(neighbor, level), steps + 1)
+                        Tuple.insert_at(tmp, tuple_size(tmp), steps + 1)
                       )
                   end
                 end)
@@ -268,7 +276,8 @@ defmodule Aoc201920 do
       |> link_portals()
       |> find_start_end()
 
-    Advent.enqueue(queue, Tuple.append(Tuple.append(clean_map.start, 0), 0))
+    tmp = Tuple.insert_at(clean_map.start, tuple_size(clean_map.start), 0)
+    Advent.enqueue(queue, Tuple.insert_at(tmp, tuple_size(tmp), 0))
 
     clean_map
     |> traverse(queue, recurse)
