@@ -62,9 +62,53 @@ defmodule Aoc202604 do
     |> Enum.sum()
   end
 
-  # defp part2(input) do
-  #   input
-  # end
+  defp find_matches(stuff, len \\ 2)
+
+  defp find_matches(stuff, len) do
+    sets = Enum.chunk_every(stuff, len, len, Stream.cycle(["?"]))
+
+    has_match? =
+      Enum.reduce_while(0..(len - 1), true, fn offset, acc ->
+        valid? =
+          sets
+          |> Enum.map(&Enum.at(&1, offset))
+          |> Enum.sort()
+          |> Enum.reject(fn x -> x == "?" end)
+          |> Enum.dedup()
+          |> case do
+            [] -> true
+            [_single_val] -> true
+            _ -> false
+          end
+
+        if !valid? do
+          {:halt, false}
+        else
+          {:cont, acc}
+        end
+      end)
+
+    if has_match?, do: len, else: find_matches(stuff, len + 1)
+  end
+
+  defp part2(input) do
+    str = Enum.join(input, "")
+
+    chars =
+      str
+      |> String.split("", trim: true)
+
+    just_chars =
+      chars
+      |> Enum.reject(fn x -> x == "?" end)
+      |> Enum.dedup()
+
+    case just_chars do
+      [] -> 1
+      [_single_val] -> 1
+      _ -> find_matches(chars)
+    end
+  end
 
   def run() do
     test_input =
@@ -78,13 +122,33 @@ defmodule Aoc202604 do
       """
       |> parse()
 
+    test_input2 =
+      """
+      rro??
+      ?g
+      ?g???
+      ??r?????
+      ??g?
+      ??
+      yy?v?o
+      ???v
+      b?g??
+      ?y??v?or
+      ????r?o
+      ??
+      ?????
+      ?r??v?r
+      """
+      |> parse()
+
     input =
       Advent.daily_input("2026", "04")
       |> parse()
 
     IO.puts("Test Answer Part 1 (16): #{inspect(part1(test_input), charlists: :as_lists)}")
-    IO.puts("Part 1: #{inspect(part1(input), charlists: :as_lists)}")
-    # IO.puts("Test Answer Part 2: #{inspect(part2(test_input), charlists: :as_lists)}")
-    # IO.puts("Part 2: #{inspect(part2(input), charlists: :as_lists)}")
+    # commenting the below out because it's slow
+    # IO.puts("Part 1: #{inspect(part1(input), charlists: :as_lists)}")
+    IO.puts("Test Answer Part 2 (16): #{inspect(part2(test_input2), charlists: :as_lists)}")
+    IO.puts("Part 2: #{inspect(part2(input), charlists: :as_lists)}")
   end
 end
