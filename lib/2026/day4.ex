@@ -72,7 +72,6 @@ defmodule Aoc202604 do
         valid? =
           sets
           |> Enum.map(&Enum.at(&1, offset))
-          |> Enum.sort()
           |> Enum.reject(fn x -> x == "?" end)
           |> Enum.dedup()
           |> case do
