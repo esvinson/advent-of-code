@@ -57,6 +57,22 @@ defmodule Advent do
       _ -> raw_value
     end
   end
+
+  def draw(grid) do
+    {{min_x, _}, _} = Enum.min_by(grid, fn {{x, _y}, _val} -> x end)
+    {{max_x, _}, _} = Enum.max_by(grid, fn {{x, _y}, _val} -> x end)
+
+    {{_, min_y}, _} = Enum.min_by(grid, fn {{_x, y}, _val} -> y end)
+    {{_, max_y}, _} = Enum.max_by(grid, fn {{_x, y}, _val} -> y end)
+
+    Enum.map(min_y..max_y, fn y ->
+      Enum.map(min_x..max_x, fn x ->
+        Map.get(grid, {x, y}, :empty)
+      end)
+      |> Enum.join("")
+    end)
+    |> Enum.each(&IO.puts(&1))
+  end
 end
 
 defmodule Advent.WeightedQueue do
