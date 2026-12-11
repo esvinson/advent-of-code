@@ -61,9 +61,100 @@ defmodule Aoc202611 do
     end)
   end
 
-  # defp part2(input) do
-  #   input
-  # end
+  defp part2(input) do
+    input
+    |> Enum.reverse()
+    |> Enum.reduce([2026], fn
+      {:gt, gt, :add, addval}, acc ->
+        Enum.map(acc, fn x ->
+          prev_acc = x - addval
+
+          if x <= gt and prev_acc > gt do
+            [x, prev_acc]
+          else
+            if x <= gt do
+              x
+            else
+              if prev_acc > gt do
+                prev_acc
+              else
+                []
+              end
+            end
+          end
+        end)
+        |> List.flatten()
+
+      {:lt, lt, :add, addval}, acc ->
+        Enum.map(acc, fn x ->
+          prev_acc = x - addval
+
+          if x >= lt and prev_acc < lt do
+            [x, prev_acc]
+          else
+            if x >= lt do
+              x
+            else
+              if prev_acc < lt do
+                prev_acc
+              else
+                []
+              end
+            end
+          end
+        end)
+        |> List.flatten()
+
+      {:add, addval}, acc ->
+        Enum.map(acc, fn x -> x - addval end)
+
+      {:gt, gt, :sub, subval}, acc ->
+        Enum.map(acc, fn x ->
+          prev_acc = subval - x
+
+          if x <= gt and prev_acc > gt do
+            [x, prev_acc]
+          else
+            if x <= gt do
+              x
+            else
+              if prev_acc > gt do
+                prev_acc
+              else
+                []
+              end
+            end
+          end
+        end)
+        |> List.flatten()
+
+      {:lt, lt, :sub, subval}, acc ->
+        Enum.map(acc, fn x ->
+          prev_acc = subval - x
+
+          if x >= lt and prev_acc < lt do
+            [prev_acc, x]
+          else
+            if x >= lt do
+              x
+            else
+              if prev_acc < lt do
+                prev_acc
+              else
+                []
+              end
+            end
+          end
+        end)
+        |> List.flatten()
+
+      {:sub, subval}, acc ->
+        Enum.map(acc, fn x -> subval - x end)
+    end)
+    |> Enum.sort()
+    |> Enum.dedup()
+    |> Enum.count()
+  end
 
   def run() do
     test_input =
@@ -89,7 +180,21 @@ defmodule Aoc202611 do
 
     IO.puts("Test Answer Part 1 (3545): #{inspect(part1(test_input), charlists: :as_lists)}")
     IO.puts("Part 1: #{inspect(part1(input), charlists: :as_lists)}")
-    # IO.puts("Test Answer Part 2: #{inspect(part2(test_input), charlists: :as_lists)}")
+    IO.puts("Test Answer Part 2 (40): #{inspect(part2(test_input), charlists: :as_lists)}")
     # IO.puts("Part 2: #{inspect(part2(input), charlists: :as_lists)}")
   end
 end
+
+# 412
+# 412+48 = 460
+# 1538-460 = 1078
+# 2109-1078= 1031
+# 1031 + 513 = 1544
+# 1544 - no change not > 1554
+# 3937-1544=2393
+# 4773-2393=2380
+# 2380 - no change not > 2380
+# 4765-2380=2385
+# 2385 - no change not < 2384
+# 2385 - no change not < 2385
+# 2385+-359=2026
